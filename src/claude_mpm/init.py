@@ -102,6 +102,34 @@ class ProjectInitializer:
 
                 self.project_dir = project_root / ".claude-mpm"
 
+            # NORSAIN HARDENING: refuse to auto-create .claude-mpm/ in non-project dirs.
+            # Without this, claude-mpm pollutes any cwd it is invoked from with a fresh
+            # .claude-mpm/ skeleton, including worktree caches, archive dirs, and
+            # reference clones that are not real project roots.
+            #
+            # Rule: project root MUST contain .git (dir or file) AND at least one
+            # language/build marker. Override with CLAUDE_MPM_FORCE=1.
+            if not os.environ.get("CLAUDE_MPM_FORCE"):
+                already_initialized = self.project_dir.exists()
+                git_marker = (project_root / ".git").exists()
+                project_markers = [
+                    "pyproject.toml", "package.json", "Cargo.toml", "go.mod",
+                    "mix.exs", "Gemfile", "composer.json",
+                ]
+                has_project_marker = any(
+                    (project_root / m).exists() for m in project_markers
+                )
+                if not already_initialized and not (git_marker and has_project_marker):
+                    msg = (
+                        f"claude-mpm refused to initialize {self.project_dir}: "
+                        f"{project_root} is not a project root "
+                        f"(needs .git AND one of {project_markers}). "
+                        f"Set CLAUDE_MPM_FORCE=1 to override."
+                    )
+                    self.logger.error(msg)
+                    print(f"✗ {msg}")
+                    return False
+
             # Check if directory already exists
             directory_existed = self.project_dir.exists()
 
