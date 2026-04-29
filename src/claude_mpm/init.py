@@ -127,8 +127,10 @@ class ProjectInitializer:
                         f"Set CLAUDE_MPM_FORCE=1 to override."
                     )
                     self.logger.error(msg)
-                    print(f"✗ {msg}")
-                    return False
+                    print(f"✗ {msg}", file=sys.stderr)
+                    # Hard fail: raise so callers cannot ignore the refusal and
+                    # downstream code paths cannot mkdir the directory anyway.
+                    raise RuntimeError(msg)
 
             # Check if directory already exists
             directory_existed = self.project_dir.exists()
